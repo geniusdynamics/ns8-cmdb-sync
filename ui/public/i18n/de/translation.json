@@ -1,57 +1,105 @@
 {
-    "error": {
-        "403": "Operation nicht zugelassen",
-        "cannot_retrieve_installed_modules": "installierte Module nicht abrufbar",
-        "401": "fehlerhafte Anmeldung",
-        "cannot_retrieve_module_info": "Modulinfo nicht abrufbar",
-        "generic_error": "Etwas ist schief gegangen",
-        "error": "Fehler",
-        "network_timeout": "Netzwerk Timeout",
-        "404": "Ressource nicht gefunden",
-        "network_error": "Netzwerkfehler",
-        "validation_error": "Fehlerhafte Prüfung"
-    },
-    "settings": {
-        "test_field": "Testfeld",
-        "configure_instance": "{instance} konfigurieren",
-        "save": "Speichern",
-        "title": "Einstellungen"
-    },
-    "common": {
-        "required": "erforderlich",
-        "work_in_progress": "In Arbeit",
-        "processing": "Ausführung..."
-    },
-    "status": {
-        "created": "erstellt",
-        "size": "Größe",
-        "name": "Name",
-        "no_images": "Keine Abbilder",
-        "app_volumes": "App Volumen | App Volumen",
-        "services": "Dienst | Dienste",
-        "app_images": "App-Abbild | App-Abbilder",
-        "no_services": "Keine Dienste",
-        "app_instance": "App-Instanz",
-        "mount": "Einbindepunkt",
-        "title": "Status",
-        "installation_node": "Knoten der Installation",
-        "node": "Knoten",
-        "no_volumes": "keine Volumen"
-    },
-    "about": {
-        "title": "Über"
-    },
-    "action": {
-        "list-backup-repositories": "Liste der Datensicherungs-Speicherort",
-        "get-module-info": "Informationen zum Modul abrufen",
-        "list-installed-modules": "installierte Module auflisten",
-        "list-backups": "Datensicherungen auflisten",
-        "get-status": "Status abfragen",
-        "configure-module": "Modul konfigurieren",
-        "get-configuration": "Konfiguration abrufen",
-        "get-name": "Name abrufen"
-    },
-    "task": {
-        "cannot_create_task": "{task} kann nicht erstellt werden"
-    }
+  "common": {
+    "required": "Required",
+    "work_in_progress": "Work in progress",
+    "processing": "Processing...",
+    "save": "Save",
+    "enabled": "Enabled",
+    "disabled": "Disabled",
+    "unchanged": "Saved — leave blank to keep"
+  },
+  "status": {
+    "title": "Status",
+    "configuration": "Configuration",
+    "scheduled_sync": "Scheduled sync",
+    "destination": "Destination",
+    "sources": "Active sources",
+    "last_sync": "Last synchronization",
+    "never": "Never run",
+    "success": "Success",
+    "partial": "Partial",
+    "failed": "Failed",
+    "source": "Source",
+    "assets_seen": "Seen",
+    "assets_synced": "Synced",
+    "assets_failed": "Failed",
+    "errors": "Errors",
+    "warnings": "Warnings"
+  },
+  "settings": {
+    "title": "Settings",
+    "instance_configuration": "Configure {instance}",
+    "configuring": "Saving configuration...",
+    "schedule": "Schedule",
+    "enable_scheduled_sync": "Enable daily scheduled sync",
+    "enable_scheduled_sync_tooltip": "Runs the synchronization every day at 02:30 (plus a random delay up to 10 minutes). You can always run a sync manually.",
+    "last_sync": "Last sync",
+    "destination": "CMDB destination",
+    "destination_driver": "Destination platform",
+    "glpi_instances_found": "GLPI instances found in this cluster:",
+    "use_instance": "Use",
+    "destination_url": "Destination URL",
+    "destination_url_hint": "Base URL of the GLPI instance, for example https://glpi.example.org (without /apirest.php).",
+    "glpi_app_token": "GLPI App-Token",
+    "glpi_user_token": "GLPI User-Token",
+    "glpi_token_hint": "Create an API client and a dedicated user token in GLPI (Setup > General > API).",
+    "token_saved_hint": "A token is saved. Leave this field blank to keep it.",
+    "create_tickets": "Open renewal tickets before expiration",
+    "create_tickets_tooltip": "Creates a GLPI ticket for assets whose expiration date falls within the warning window. Existing open tickets are reused.",
+    "renewal_days": "Renewal warning threshold (days)",
+    "verify_ssl": "Verify destination TLS certificate",
+    "verify_ssl_tooltip": "Turn off only when GLPI uses a self-signed certificate that is not trusted by this node.",
+    "sources": "CMDB sources",
+    "sync_cluster_source": "Sync NS8 cluster nodes and installed modules",
+    "sync_cluster_source_tooltip": "Exports every NS8 node as a Computer and every installed application module as Software.",
+    "ns8_cluster_source": "NS8 cluster (built-in)",
+    "external_sources_mode": "External source modules",
+    "external_sources_mode_hint": "Sources are discovered through the NS8 service registry (srv/api/cmdb-source).",
+    "sync_all_sources": "Synchronize all discovered source modules",
+    "sync_selected_sources": "Synchronize only the selected source modules",
+    "no_external_sources": "No external CMDB source modules found",
+    "no_external_sources_description": "Install a compatible module such as ns8-domainmod (with export-cmdb) to see it here automatically.",
+    "source_unavailable": "unavailable",
+    "unsupported_source": "unsupported contract version",
+    "node": "node",
+    "sync_now": "Sync now",
+    "sync_result": "CMDB sync result",
+    "url_required": "Destination URL is required when scheduled sync is enabled.",
+    "invalid_url": "Enter a valid http:// or https:// URL.",
+    "app_token_required": "GLPI App-Token is required.",
+    "user_token_required": "GLPI User-Token is required.",
+    "invalid_renewal_days": "Enter a number of days between 1 and 365.",
+    "invalid_token": "A token contains invalid control characters.",
+    "driver_unavailable": "The selected destination driver is not available."
+  },
+  "about": {
+    "title": "About"
+  },
+  "task": {
+    "cannot_create_task": "Cannot create task {action}"
+  },
+  "action": {
+    "get-status": "Get status",
+    "get-configuration": "Get configuration",
+    "configure-module": "Configure module",
+    "get-module-info": "Get module info",
+    "get-name": "Get name",
+    "run-sync": "Synchronize CMDB now",
+    "list-backup-repositories": "List backup repositories",
+    "list-backups": "List backups",
+    "list-installed-modules": "List installed modules"
+  },
+  "error": {
+    "error": "Error",
+    "generic_error": "Something went wrong",
+    "validation_error": "Validation error",
+    "network_error": "Network error",
+    "network_timeout": "Network timeout",
+    "401": "Invalid authentication",
+    "403": "Operation not authorized",
+    "404": "Resource not found",
+    "cannot_retrieve_module_info": "Cannot retrieve module info",
+    "cannot_retrieve_installed_modules": "Cannot retrieve installed modules",
+    "cannot_retrieve_configuration": "Cannot retrieve configuration"
+  }
 }

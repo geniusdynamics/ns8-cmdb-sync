@@ -1,0 +1,24 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Re-enable the timer after a restore when the restored state has scheduled
+# sync enabled. state/config.json comes back from the backup file.
+
+import os
+import sys
+
+import agent
+
+sys.path.insert(0, os.path.join(os.environ.get("AGENT_INSTALL_DIR", ""), "pypkg"))
+import cmdb_sync.config as cfgmod  # noqa: E402
+
+try:
+    cfg = cfgmod.load_config()
+    cfgmod.apply_timer(cfg["enabled"])
+except Exception as exc:  # noqa: BLE001
+    print(agent.SD_WARNING + f"Cannot apply the sync timer after restore: {exc}", file=sys.stderr)
+    sys.exit(0)

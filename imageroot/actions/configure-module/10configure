@@ -1,0 +1,57 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+import json
+import os
+import sys
+
+import agent
+
+sys.path.insert(0, os.path.join(os.environ.get("AGENT_INSTALL_DIR", ""), "pypkg"))
+import cmdb_sync.config as cfgmod  # noqa: E402
+from cmdb_sync.destinations import available_drivers  # noqa: E402
+
+request = json.load(sys.stdin)
+previous = cfgmod.load_config()
+config, error = cfgmod.build_config_from_request(request, previous)
+
+
+def invalid(field, code, value=""):
+    agent.set_status("validation-failed")
+    json.dump([{"field": field, "parameter": field, "value": value, "error": code}], fp=sys.stdout)
+    sys.exit(3)
+
+
+if error:
+    field, code = error
+    value = ""
+    if field == "url":
+        value = (config or request).get("destination", {}).get("url", "")
+    elif field == "renewal_days":
+        value = request.get("destination", {}).get("renewal_days", "")
+    invalid(field, code, value)
+
+if config["destination"]["driver"] not in available_drivers():
+    invalid("driver", "driver_unavailable", config["destination"]["driver"])
+
+config = cfgmod.save_config(config)
+try:
+    cfgmod.apply_timer(config["enabled"])
+except Exception as exc:  # noqa: BLE001
+    print(agent.SD_ERR + f"Cannot apply the sync timer: {exc}", file=sys.stderr)
+    sys.exit(1)
+
+print(
+    "CMDB sync configured: enabled=%s, cluster=%s, mode=%s, destination=%s"
+    % (
+        "true" if config["enabled"] else "false",
+        "true" if config["sync_cluster"] else "false",
+        config["sync_mode"],
+        config["destination"]["driver"],
+    ),
+    file=sys.stderr,
+)

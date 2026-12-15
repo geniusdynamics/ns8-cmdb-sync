@@ -1,36 +1,93 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Get kickstart settings",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/get-configuration",
-    "description": "Get kickstart settings",
-    "examples": [
-        {
-            "host": "kickstart.domain.org",
-            "http2https": true,
-            "lets_encrypt": true
-        }
-    ],
+    "title": "ns8-cmdb-sync configuration",
+    "$id": "http://nethserver.org/json-schema/task/output/cmdb-sync/get-configuration",
     "type": "object",
     "required": [
-        "host",
-        "http2https",
-        "lets_encrypt"
+        "enabled",
+        "sync_cluster",
+        "sync_mode",
+        "enabled_sources",
+        "destination",
+        "available_sources",
+        "glpi_instances",
+        "last_sync"
     ],
+    "additionalProperties": false,
     "properties": {
-        "host": {
-            "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
-            "format": "idn-hostname"
+        "enabled": {"type": "boolean"},
+        "sync_cluster": {"type": "boolean"},
+        "sync_mode": {"type": "string", "enum": ["all", "selected"]},
+        "enabled_sources": {
+            "type": "array",
+            "items": {"type": "string"}
         },
-        "lets_encrypt": {
-            "type": "boolean",
-            "title": "Let's Encrypt certificate",
-            "description": "Request a valid Let's Encrypt certificate."
+        "destination": {
+            "type": "object",
+            "required": ["driver", "url", "verify_ssl", "create_tickets", "renewal_days", "glpi"],
+            "additionalProperties": false,
+            "properties": {
+                "driver": {"type": "string"},
+                "url": {"type": "string"},
+                "verify_ssl": {"type": "boolean"},
+                "create_tickets": {"type": "boolean"},
+                "renewal_days": {"type": "integer"},
+                "glpi": {
+                    "type": "object",
+                    "required": ["app_token_set", "user_token_set"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "app_token_set": {"type": "boolean"},
+                        "user_token_set": {"type": "boolean"}
+                    }
+                }
+            }
         },
-        "http2https": {
-            "type": "boolean",
-            "title": "HTTP to HTTPS redirection",
-            "description": "Redirect all the HTTP requests to HTTPS"
+        "available_sources": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["agent_id", "module_id", "provider", "schema_version", "node", "ui_name", "kind", "supported"],
+                "additionalProperties": false,
+                "properties": {
+                    "agent_id": {"type": "string"},
+                    "module_id": {"type": "string"},
+                    "provider": {"type": "string"},
+                    "schema_version": {"type": "string"},
+                    "node": {"type": "string"},
+                    "ui_name": {"type": "string"},
+                    "kind": {"type": "string", "enum": ["builtin", "module"]},
+                    "supported": {"type": "boolean"}
+                }
+            }
+        },
+        "glpi_instances": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["module_id", "ui_name", "host", "url"],
+                "additionalProperties": false,
+                "properties": {
+                    "module_id": {"type": "string"},
+                    "ui_name": {"type": "string"},
+                    "host": {"type": "string"},
+                    "url": {"type": "string"}
+                }
+            }
+        },
+        "last_sync": {
+            "type": "object",
+            "required": ["status", "finished_at", "summary", "sources", "counts", "errors", "warnings"],
+            "additionalProperties": false,
+            "properties": {
+                "status": {"type": "string", "enum": ["never", "success", "partial", "failed"]},
+                "finished_at": {"type": "string"},
+                "summary": {"type": "string"},
+                "sources": {"type": "array"},
+                "counts": {"type": "object"},
+                "errors": {"type": "array"},
+                "warnings": {"type": "array"}
+            }
         }
     }
 }
