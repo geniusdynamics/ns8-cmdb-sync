@@ -46,7 +46,7 @@ Mock GLPI state
     ${output}  ${rc} =    Execute Command    cat ${MOCK_STATE}
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0    ${output}
-    ${state} =    Evaluate    json.loads('''${output}''')    modules=json
+    ${state} =    Evaluate    json.loads($output)    modules=json
     RETURN    ${state}
 
 Module state
@@ -96,7 +96,7 @@ Check cmdb-sync can be configured and keeps secrets private
     Should Be Equal As Integers    ${rc}  0    ${output}
     Should Not Contain    ${output}    ${APP_TOKEN}
     Should Not Contain    ${output}    ${USER_TOKEN}
-    ${config} =    Evaluate    json.loads('''${output}''')    modules=json
+    ${config} =    Evaluate    json.loads($output)    modules=json
     Should Be True    ${config}[enabled]
     Should Be Equal    ${config}[destination][url]    ${GLPI_URL}
     Should Be True    ${config}[destination][glpi][app_token_set]
@@ -150,7 +150,7 @@ Check a live sync creates cluster assets in GLPI without duplicates
     ...    return_rc=True
     Should Be Equal As Integers    ${rc}  0
     Should Not Contain    ${output}    ${APP_TOKEN}
-    ${config} =    Evaluate    json.loads('''${output}''')    modules=json
+    ${config} =    Evaluate    json.loads($output)    modules=json
     Should Be Equal    ${config}[last_sync][status]    success
     Should Contain    ${config}[last_sync][summary]    Synced
 
