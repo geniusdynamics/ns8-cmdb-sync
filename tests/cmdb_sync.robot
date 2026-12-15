@@ -138,13 +138,13 @@ Check a live sync creates cluster assets in GLPI without duplicates
     ${result} =    Run action    run-sync
     Should Be Equal    ${result}[status]    success    ${result}
     Should Be Empty    ${result}[errors]
-    Should Be Equal    ${result}[counts][assets_created]    0
-    Should Be Equal    ${result}[counts][assets_updated]    0
+    Should Be Equal As Integers    ${result}[counts][assets_created]    0
+    Should Be Equal As Integers    ${result}[counts][assets_updated]    0
     Should Be True    ${result}[counts][assets_unchanged] >= 1    ${result}
 
     ${state} =    Mock GLPI state
     ${after} =    Evaluate    sum(len(v) for v in $state['items'].values())
-    Should Be Equal    ${after}    ${before}
+    Should Be Equal As Integers    ${after}    ${before}
 
     ${output}  ${rc} =    Execute Command    api-cli run module/${module_id}/get-configuration --data '{}'
     ...    return_rc=True
