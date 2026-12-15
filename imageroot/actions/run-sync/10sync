@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Run one synchronization now (the "Sync now" UI button or api-cli).
+
+import json
+import os
+import sys
+
+sys.path.insert(0, os.path.join(os.environ.get("AGENT_INSTALL_DIR", ""), "pypkg"))
+import cmdb_sync.engine as engine  # noqa: E402
+
+try:
+    result = engine.run_sync()
+except Exception as exc:  # noqa: BLE001 - report unexpected errors as a failed action
+    print(f"CMDB sync failed: {exc}", file=sys.stderr)
+    sys.exit(1)
+
+json.dump(result, fp=sys.stdout)
+if result.get("status") == "failed":
+    print(result.get("summary", "CMDB sync failed"), file=sys.stderr)
+    sys.exit(1)

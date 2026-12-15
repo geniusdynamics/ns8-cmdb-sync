@@ -1,19 +1,21 @@
 {
-  "name": "kickstart",
+  "name": "cmdb-sync",
   "description": {
-    "en": "My kickstart module"
+    "en": "Synchronize assets from NS8 sources into a central CMDB such as GLPI."
   },
-  "categories": [],
+  "categories": [
+    "monitoring"
+  ],
   "authors": [
     {
-      "name": "Name Surname",
-      "email": "author@yourmail.org"
+      "name": "Genius Dynamics",
+      "email": "support@genius.ke"
     }
   ],
   "docs": {
-    "documentation_url": "https://docs.kickstart.com/",
-    "bug_url": "https://github.com/NethServer/dev",
-    "code_url": "https://github.com/author/ns8-kickstart"
+    "documentation_url": "https://github.com/geniusdynamics/ns8-cmdb-sync",
+    "bug_url": "https://github.com/geniusdynamics/ns8-cmdb-sync/issues",
+    "code_url": "https://github.com/geniusdynamics/ns8-cmdb-sync"
   },
-  "source": "ghcr.io/nethserver/kickstart"
+  "source": "ghcr.io/geniusdynamics/cmdb-sync"
 }

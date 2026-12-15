@@ -1,0 +1,63 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "CMDB sync result",
+    "$id": "http://nethserver.org/json-schema/task/output/cmdb-sync/run-sync",
+    "type": "object",
+    "required": ["status", "finished_at", "summary", "sources", "counts", "errors", "warnings"],
+    "additionalProperties": false,
+    "properties": {
+        "status": {"type": "string", "enum": ["success", "partial", "failed"]},
+        "finished_at": {"type": "string"},
+        "summary": {"type": "string"},
+        "sources": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["agent_id", "provider", "module_id", "assets_seen", "assets_synced", "assets_failed"],
+                "additionalProperties": false,
+                "properties": {
+                    "agent_id": {"type": "string"},
+                    "provider": {"type": "string"},
+                    "module_id": {"type": "string"},
+                    "assets_seen": {"type": "integer"},
+                    "assets_synced": {"type": "integer"},
+                    "assets_failed": {"type": "integer"},
+                    "error": {"type": "string"}
+                }
+            }
+        },
+        "counts": {
+            "type": "object",
+            "properties": {
+                "sources_total": {"type": "integer"},
+                "sources_ok": {"type": "integer"},
+                "assets_seen": {"type": "integer"},
+                "assets_synced": {"type": "integer"},
+                "assets_failed": {"type": "integer"},
+                "assets_created": {"type": "integer"},
+                "assets_updated": {"type": "integer"},
+                "assets_unchanged": {"type": "integer"},
+                "suppliers_created": {"type": "integer"},
+                "tickets_created": {"type": "integer"},
+                "errors": {"type": "integer"}
+            }
+        },
+        "errors": {
+            "type": "array",
+            "items": {
+                "type": "object",
+                "required": ["source", "asset", "error"],
+                "additionalProperties": false,
+                "properties": {
+                    "source": {"type": "string"},
+                    "asset": {"type": "string"},
+                    "error": {"type": "string"}
+                }
+            }
+        },
+        "warnings": {
+            "type": "array",
+            "items": {"type": "string"}
+        }
+    }
+}

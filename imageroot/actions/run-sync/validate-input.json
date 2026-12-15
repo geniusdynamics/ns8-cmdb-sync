@@ -1,0 +1,8 @@
+{
+    "$schema": "http://json-schema.org/draft-07/schema#",
+    "title": "Run CMDB sync",
+    "$id": "http://nethserver.org/json-schema/task/input/cmdb-sync/run-sync",
+    "type": "object",
+    "properties": {},
+    "additionalProperties": false
+}

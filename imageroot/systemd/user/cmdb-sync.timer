@@ -1,0 +1,16 @@
+#
+# Copyright (C) 2026 Genius Dynamics
+# SPDX-License-Identifier: GPL-3.0-or-later
+#
+
+# Enabled by configure-module only while scheduled sync is on.
+[Unit]
+Description=Daily NS8 CMDB synchronization
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+RandomizedDelaySec=10min
+Persistent=true
+
+[Install]
+WantedBy=timers.target

@@ -1,5 +1,5 @@
 <!--
-  Copyright (C) 2023 Nethesis S.r.l.
+  Copyright (C) 2026 Genius Dynamics
   SPDX-License-Identifier: GPL-3.0-or-later
 -->
 <template>
@@ -9,276 +9,157 @@
         <h2>{{ $t("status.title") }}</h2>
       </cv-column>
     </cv-row>
-    <cv-row v-if="error.getStatus">
+    <cv-row v-if="error.getConfiguration">
       <cv-column>
         <NsInlineNotification
           kind="error"
-          :title="$t('action.get-status')"
-          :description="error.getStatus"
+          :title="$t('action.get-configuration')"
+          :description="error.getConfiguration"
           :showCloseButton="false"
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="error.listBackupRepositories">
+    <cv-row v-if="error.runSync">
       <cv-column>
         <NsInlineNotification
           kind="error"
-          :title="$t('action.list-backup-repositories')"
-          :description="error.listBackupRepositories"
+          :title="$t('action.run-sync')"
+          :description="error.runSync"
           :showCloseButton="false"
         />
       </cv-column>
     </cv-row>
-    <cv-row v-if="error.listBackups">
+    <cv-row v-if="syncResult">
       <cv-column>
         <NsInlineNotification
-          kind="error"
-          :title="$t('action.list-backups')"
-          :description="error.listBackups"
+          :kind="syncNotificationKind"
+          :title="$t('settings.sync_result')"
+          :description="syncResult.summary"
           :showCloseButton="false"
         />
       </cv-column>
     </cv-row>
     <cv-row>
       <cv-column :md="4" :max="4">
-        <NsInfoCard
-          light
-          :title="$t('status.kickstart_webapp')"
-          :description="this.host ? this.host : $t('status.not_configured')"
-          :icon="Wikis32"
-          :loading="loading.getConfiguration"
-          :isErrorShown="error.getConfiguration"
-          :errorTitle="$t('error.cannot_retrieve_configuration')"
-          :errorDescription="error.getConfiguration"
-          class="min-height-card"
-        >
-          <template slot="content">
-            <NsButton
-              v-if="this.host"
-              kind="ghost"
-              :icon="Launch20"
-              :disabled="loading.getConfiguration"
-              @click="goToWebapp"
-            >
-              {{ $t("status.open_webapp") }}
-            </NsButton>
-            <NsButton
-              v-else
-              kind="ghost"
-              :disabled="loading.getConfiguration"
-              :icon="ArrowRight20"
-              @click="goToAppPage(instanceName, 'settings')"
-            >
-              {{ $t("status.configure") }}
-            </NsButton>
+        <cv-tile light class="full-height">
+          <h4 class="mg-bottom-sm">{{ $t("status.configuration") }}</h4>
+          <p class="mg-bottom-sm">
+            <strong>{{ $t("status.scheduled_sync") }}:</strong>
+            {{ config.enabled ? $t("common.enabled") : $t("common.disabled") }}
+          </p>
+          <p class="mg-bottom-sm break-word">
+            <strong>{{ $t("status.destination") }}:</strong>
+            {{ config.destination.url || "-" }}
+          </p>
+          <p class="mg-bottom-sm">
+            <strong>{{ $t("status.sources") }}:</strong>
+            {{ activeSources }}
+          </p>
+          <NsButton
+            kind="secondary"
+            :icon="Restart20"
+            :loading="loading.runSync"
+            :disabled="
+              loading.getConfiguration ||
+              loading.runSync ||
+              !config.destination.url
+            "
+            @click="triggerRunSync"
+            >{{ $t("settings.sync_now") }}</NsButton
+          >
+        </cv-tile>
+      </cv-column>
+      <cv-column :md="8" :max="8">
+        <cv-tile light class="full-height">
+          <h4 class="mg-bottom-sm">{{ $t("status.last_sync") }}</h4>
+          <cv-skeleton-text
+            v-if="loading.getConfiguration"
+            :paragraph="true"
+            :line-count="3"
+          />
+          <template v-else>
+            <p v-if="lastSync.status === 'never'" class="mg-bottom-sm">
+              {{ $t("status.never") }}
+            </p>
+            <template v-else>
+              <p class="mg-bottom-sm">
+                <cv-tag
+                  :kind="lastSyncKind"
+                  :label="lastSyncLabel"
+                ></cv-tag>
+              </p>
+              <p class="mg-bottom-sm">{{ lastSync.summary }}</p>
+              <p class="mg-bottom-sm muted">{{ lastSync.finished_at }}</p>
+              <cv-structured-list
+                v-if="lastSync.sources && lastSync.sources.length"
+                condensed
+              >
+                <template slot="headings">
+                  <cv-structured-list-heading>{{
+                    $t("status.source")
+                  }}</cv-structured-list-heading>
+                  <cv-structured-list-heading>{{
+                    $t("status.assets_seen")
+                  }}</cv-structured-list-heading>
+                  <cv-structured-list-heading>{{
+                    $t("status.assets_synced")
+                  }}</cv-structured-list-heading>
+                  <cv-structured-list-heading>{{
+                    $t("status.assets_failed")
+                  }}</cv-structured-list-heading>
+                </template>
+                <template slot="items">
+                  <cv-structured-list-item
+                    v-for="src in lastSync.sources"
+                    :key="src.agent_id"
+                  >
+                    <cv-structured-list-data>{{
+                      src.agent_id
+                    }}</cv-structured-list-data>
+                    <cv-structured-list-data>{{
+                      src.assets_seen
+                    }}</cv-structured-list-data>
+                    <cv-structured-list-data>{{
+                      src.assets_synced
+                    }}</cv-structured-list-data>
+                    <cv-structured-list-data>{{
+                      src.assets_failed
+                    }}</cv-structured-list-data>
+                  </cv-structured-list-item>
+                </template>
+              </cv-structured-list>
+              <div
+                v-if="lastSync.errors && lastSync.errors.length"
+                class="mg-top-md"
+              >
+                <h5 class="mg-bottom-sm">{{ $t("status.errors") }}</h5>
+                <ul>
+                  <li
+                    v-for="(err, index) in lastSync.errors"
+                    :key="index"
+                    class="break-word"
+                  >
+                    {{ err.source }} {{ err.asset }}: {{ err.error }}
+                  </li>
+                </ul>
+              </div>
+              <div
+                v-if="lastSync.warnings && lastSync.warnings.length"
+                class="mg-top-md"
+              >
+                <h5 class="mg-bottom-sm">{{ $t("status.warnings") }}</h5>
+                <ul>
+                  <li
+                    v-for="(warning, index) in lastSync.warnings"
+                    :key="index"
+                    class="break-word"
+                  >
+                    {{ warning }}
+                  </li>
+                </ul>
+              </div>
+            </template>
           </template>
-        </NsInfoCard>
-      </cv-column>
-      <cv-column :md="4" :max="4">
-        <NsInfoCard
-          light
-          :title="status.instance || '-'"
-          :description="$t('status.app_instance')"
-          :icon="Application32"
-          :loading="loading.getStatus || loading.getConfiguration"
-          class="min-height-card"
-        />
-      </cv-column>
-      <cv-column :md="4" :max="4">
-        <NsInfoCard
-          light
-          :title="installationNodeTitle"
-          :titleTooltip="installationNodeTitleTooltip"
-          :description="$t('status.installation_node')"
-          :icon="Chip32"
-          :loading="loading.getStatus || loading.getConfiguration"
-          class="min-height-card"
-        />
-      </cv-column>
-      <cv-column :md="4" :max="4">
-        <NsBackupCard
-          :title="core.$t('backup.title')"
-          :noBackupMessage="core.$t('backup.no_backup_configured')"
-          :goToBackupLabel="core.$t('backup.go_to_backup')"
-          :repositoryLabel="core.$t('backup.repository')"
-          :statusLabel="core.$t('common.status')"
-          :statusSuccessLabel="core.$t('common.success')"
-          :statusNotRunLabel="core.$t('backup.backup_has_not_run_yet')"
-          :statusErrorLabel="core.$t('error.error')"
-          :completedLabel="core.$t('backup.completed')"
-          :durationLabel="core.$t('backup.duration')"
-          :totalSizeLabel="core.$t('backup.total_size')"
-          :totalFileCountLabel="core.$t('backup.total_file_count')"
-          :backupDisabledLabel="core.$t('common.disabled')"
-          :showMoreLabel="core.$t('common.show_more')"
-          :moduleId="instanceName"
-          :moduleUiName="instanceLabel"
-          :repositories="backupRepositories"
-          :backups="backups"
-          :loading="loading.listBackupRepositories || loading.listBackups"
-          :coreContext="core"
-          light
-        />
-      </cv-column>
-      <cv-column :md="4" :max="4">
-        <NsSystemLogsCard
-          :title="core.$t('system_logs.card_title')"
-          :description="
-            core.$t('system_logs.card_description', {
-              name: instanceLabel || instanceName,
-            })
-          "
-          :buttonLabel="core.$t('system_logs.card_button_label')"
-          :router="core.$router"
-          context="module"
-          :moduleId="instanceName"
-          light
-        />
-      </cv-column>
-    </cv-row>
-    <!-- services -->
-    <cv-row>
-      <cv-column class="page-subtitle">
-        <h4>{{ $tc("status.services", 2) }}</h4>
-      </cv-column>
-    </cv-row>
-    <cv-row v-if="!loading.getStatus">
-      <cv-column v-if="!status.services.length">
-        <cv-tile light>
-          <NsEmptyState :title="$t('status.no_services')"> </NsEmptyState>
-        </cv-tile>
-      </cv-column>
-      <cv-column
-        v-else
-        v-for="(service, index) in status.services"
-        :key="index"
-        :md="4"
-        :max="4"
-      >
-        <NsSystemdServiceCard
-          light
-          class="min-height-card"
-          :serviceName="service.name"
-          :active="service.active"
-          :failed="service.failed"
-          :enabled="service.enabled"
-          :icon="Cube32"
-        />
-      </cv-column>
-    </cv-row>
-    <cv-row v-else>
-      <cv-column :md="4" :max="4">
-        <cv-tile light>
-          <cv-skeleton-text
-            :paragraph="true"
-            :line-count="4"
-          ></cv-skeleton-text>
-        </cv-tile>
-      </cv-column>
-    </cv-row>
-    <!-- images -->
-    <cv-row>
-      <cv-column class="page-subtitle">
-        <h4>{{ $tc("status.app_images", 2) }}</h4>
-      </cv-column>
-    </cv-row>
-    <cv-row>
-      <cv-column>
-        <cv-tile light>
-          <div v-if="!loading.getStatus">
-            <NsEmptyState
-              v-if="!status.images.length"
-              :title="$t('status.no_images')"
-            >
-            </NsEmptyState>
-            <cv-structured-list v-else>
-              <template slot="headings">
-                <cv-structured-list-heading>{{
-                  $t("status.name")
-                }}</cv-structured-list-heading>
-                <cv-structured-list-heading>{{
-                  $t("status.size")
-                }}</cv-structured-list-heading>
-                <cv-structured-list-heading>{{
-                  $t("status.created")
-                }}</cv-structured-list-heading>
-              </template>
-              <template slot="items">
-                <cv-structured-list-item
-                  v-for="(image, index) in status.images"
-                  :key="index"
-                >
-                  <cv-structured-list-data class="break-word">{{
-                    image.name
-                  }}</cv-structured-list-data>
-                  <cv-structured-list-data>{{
-                    image.size
-                  }}</cv-structured-list-data>
-                  <cv-structured-list-data class="break-word">{{
-                    image.created
-                  }}</cv-structured-list-data>
-                </cv-structured-list-item>
-              </template>
-            </cv-structured-list>
-          </div>
-          <cv-skeleton-text
-            v-else
-            :paragraph="true"
-            :line-count="5"
-          ></cv-skeleton-text>
-        </cv-tile>
-      </cv-column>
-    </cv-row>
-    <!-- volumes -->
-    <cv-row>
-      <cv-column class="page-subtitle">
-        <h4>{{ $tc("status.app_volumes", 2) }}</h4>
-      </cv-column>
-    </cv-row>
-    <cv-row>
-      <cv-column>
-        <cv-tile light>
-          <div v-if="!loading.getStatus">
-            <NsEmptyState
-              v-if="!status.volumes.length"
-              :title="$t('status.no_volumes')"
-            >
-            </NsEmptyState>
-            <cv-structured-list v-else>
-              <template slot="headings">
-                <cv-structured-list-heading>{{
-                  $t("status.name")
-                }}</cv-structured-list-heading>
-                <cv-structured-list-heading>{{
-                  $t("status.mount")
-                }}</cv-structured-list-heading>
-                <cv-structured-list-heading>{{
-                  $t("status.created")
-                }}</cv-structured-list-heading>
-              </template>
-              <template slot="items">
-                <cv-structured-list-item
-                  v-for="(volume, index) in status.volumes"
-                  :key="index"
-                >
-                  <cv-structured-list-data>{{
-                    volume.name
-                  }}</cv-structured-list-data>
-                  <cv-structured-list-data class="break-word">{{
-                    volume.mount
-                  }}</cv-structured-list-data>
-                  <cv-structured-list-data>{{
-                    volume.created
-                  }}</cv-structured-list-data>
-                </cv-structured-list-item>
-              </template>
-            </cv-structured-list>
-          </div>
-          <cv-skeleton-text
-            v-else
-            :paragraph="true"
-            :line-count="5"
-          ></cv-skeleton-text>
         </cv-tile>
       </cv-column>
     </cv-row>
@@ -310,54 +191,82 @@ export default {
   },
   data() {
     return {
-      q: {
-        page: "status",
-      },
+      q: { page: "status" },
       urlCheckInterval: null,
-      isRedirectChecked: false,
-      redirectTimeout: 0,
-      host: "",
-      status: {
-        instance: "",
-        services: [],
-        images: [],
-        volumes: [],
+      config: {
+        enabled: false,
+        sync_cluster: false,
+        sync_mode: "all",
+        enabled_sources: [],
+        destination: { url: "" },
+        available_sources: [],
+        last_sync: {
+          status: "never",
+          summary: "",
+          finished_at: "",
+          sources: [],
+          errors: [],
+          warnings: [],
+        },
       },
-      backupRepositories: [],
-      backups: [],
+      syncResult: null,
       loading: {
-        getStatus: false,
-        listBackupRepositories: false,
-        listBackups: false,
         getConfiguration: false,
+        runSync: false,
       },
       error: {
-        getStatus: "",
-        listBackupRepositories: "",
-        listBackups: "",
+        getConfiguration: "",
+        runSync: "",
       },
     };
   },
   computed: {
-    ...mapState(["instanceName", "instanceLabel", "core", "appName"]),
-    installationNodeTitle() {
-      if (this.status && this.status.node) {
-        if (this.status.node_ui_name) {
-          return this.status.node_ui_name;
-        } else {
-          return this.$t("status.node") + " " + this.status.node;
+    ...mapState(["instanceName", "core", "appName"]),
+    lastSync() {
+      return (
+        this.config.last_sync || {
+          status: "never",
+          summary: "",
+          finished_at: "",
+          sources: [],
+          errors: [],
+          warnings: [],
         }
-      } else {
-        return "-";
-      }
+      );
     },
-    installationNodeTitleTooltip() {
-      if (this.status && this.status.node_ui_name) {
-        return this.$t("status.node") + " " + this.status.node;
-      } else {
-        return "";
-      }
+    lastSyncKind() {
+      if (this.lastSync.status === "success") return "green";
+      if (this.lastSync.status === "partial") return "warm-gray";
+      if (this.lastSync.status === "failed") return "red";
+      return "gray";
     },
+    lastSyncLabel() {
+      return this.$t("status." + (this.lastSync.status || "never"));
+    },
+    activeSources() {
+      const external = (this.config.available_sources || []).filter(
+        (src) => src.kind !== "builtin" && src.supported
+      );
+      let count = 0;
+      if (this.config.sync_cluster) count++;
+      if (this.config.sync_mode === "selected") {
+        count += external.filter((src) =>
+          (this.config.enabled_sources || []).includes(src.agent_id)
+        ).length;
+      } else {
+        count += external.length;
+      }
+      return count;
+    },
+    syncNotificationKind() {
+      if (!this.syncResult) return "info";
+      if (this.syncResult.status === "success") return "success";
+      if (this.syncResult.status === "partial") return "warning";
+      return "error";
+    },
+  },
+  created() {
+    this.getConfiguration();
   },
   beforeRouteEnter(to, from, next) {
     next((vm) => {
@@ -369,42 +278,20 @@ export default {
     clearInterval(this.urlCheckInterval);
     next();
   },
-  mounted() {
-    this.redirectTimeout = setTimeout(
-      () => (this.isRedirectChecked = true),
-      200
-    );
-  },
-  beforeUnmount() {
-    clearTimeout(this.redirectTimeout);
-  },
-  created() {
-    this.getConfiguration();
-    this.getStatus();
-    this.listBackupRepositories();
-  },
   methods: {
-    goToWebapp() {
-      window.open(`https://${this.host}`, "_blank");
-    },
     async getConfiguration() {
       this.loading.getConfiguration = true;
       this.error.getConfiguration = "";
       const taskAction = "get-configuration";
       const eventId = this.getUuid();
-
-      // register to task error
       this.core.$root.$once(
         `${taskAction}-aborted-${eventId}`,
         this.getConfigurationAborted
       );
-
-      // register to task completion
       this.core.$root.$once(
         `${taskAction}-completed-${eventId}`,
         this.getConfigurationCompleted
       );
-
       const res = await to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
@@ -416,12 +303,9 @@ export default {
         })
       );
       const err = res[0];
-
       if (err) {
-        console.error(`error creating task ${taskAction}`, err);
         this.error.getConfiguration = this.getErrorMessage(err);
         this.loading.getConfiguration = false;
-        return;
       }
     },
     getConfigurationAborted(taskResult, taskContext) {
@@ -430,31 +314,43 @@ export default {
       this.loading.getConfiguration = false;
     },
     getConfigurationCompleted(taskContext, taskResult) {
-      const config = taskResult.output;
-      this.host = config.host;
+      const cfg = taskResult.output || {};
+      this.config = {
+        enabled: Boolean(cfg.enabled),
+        sync_cluster: cfg.sync_cluster !== false,
+        sync_mode: cfg.sync_mode || "all",
+        enabled_sources: cfg.enabled_sources || [],
+        destination: cfg.destination || { url: "" },
+        available_sources: cfg.available_sources || [],
+        last_sync: cfg.last_sync || {
+          status: "never",
+          summary: "",
+          finished_at: "",
+          sources: [],
+          errors: [],
+          warnings: [],
+        },
+      };
       this.loading.getConfiguration = false;
     },
-    async getStatus() {
-      this.loading.getStatus = true;
-      this.error.getStatus = "";
-      const taskAction = "get-status";
+    async triggerRunSync() {
+      this.loading.runSync = true;
+      this.error.runSync = "";
+      this.syncResult = null;
+      const taskAction = "run-sync";
       const eventId = this.getUuid();
-
-      // register to task error
       this.core.$root.$once(
         `${taskAction}-aborted-${eventId}`,
-        this.getStatusAborted
+        this.runSyncAborted
       );
-
-      // register to task completion
       this.core.$root.$once(
         `${taskAction}-completed-${eventId}`,
-        this.getStatusCompleted
+        this.runSyncCompleted
       );
-
       const res = await to(
         this.createModuleTaskForApp(this.instanceName, {
           action: taskAction,
+          data: {},
           extra: {
             title: this.$t("action." + taskAction),
             isNotificationHidden: true,
@@ -463,131 +359,33 @@ export default {
         })
       );
       const err = res[0];
-
       if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.getStatus = this.getErrorMessage(err);
-        this.loading.getStatus = false;
-        return;
+        this.error.runSync = this.getErrorMessage(err);
+        this.loading.runSync = false;
       }
     },
-    getStatusAborted(taskResult, taskContext) {
+    runSyncAborted(taskResult, taskContext) {
       console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.getStatus = this.$t("error.generic_error");
-      this.loading.getStatus = false;
-    },
-    getStatusCompleted(taskContext, taskResult) {
-      this.status = taskResult.output;
-      this.loading.getStatus = false;
-    },
-    async listBackupRepositories() {
-      this.loading.listBackupRepositories = true;
-      this.error.listBackupRepositories = "";
-      const taskAction = "list-backup-repositories";
-      const eventId = this.getUuid();
-
-      // register to task error
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.listBackupRepositoriesAborted
-      );
-
-      // register to task completion
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.listBackupRepositoriesCompleted
-      );
-
-      const res = await to(
-        this.createClusterTaskForApp({
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.listBackupRepositories = this.getErrorMessage(err);
-        this.loading.listBackupRepositories = false;
-        return;
+      let message = this.$t("error.generic_error");
+      if (typeof taskResult === "string" && taskResult.trim()) {
+        message = taskResult.trim();
+      } else if (taskResult && taskResult.error) {
+        message = String(taskResult.error);
+      } else if (taskResult && taskResult.output) {
+        message = String(taskResult.output);
       }
+      this.error.runSync = message;
+      this.loading.runSync = false;
+      this.getConfiguration();
     },
-    listBackupRepositoriesAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.listBackupRepositories = this.$t("error.generic_error");
-      this.loading.listBackupRepositories = false;
-    },
-    listBackupRepositoriesCompleted(taskContext, taskResult) {
-      let backupRepositories = taskResult.output.repositories.sort(
-        this.sortByProperty("name")
-      );
-      this.backupRepositories = backupRepositories;
-      this.loading.listBackupRepositories = false;
-      this.listBackups();
-    },
-    async listBackups() {
-      this.loading.listBackups = true;
-      this.error.listBackups = "";
-      const taskAction = "list-backups";
-      const eventId = this.getUuid();
-
-      // register to task error
-      this.core.$root.$once(
-        `${taskAction}-aborted-${eventId}`,
-        this.listBackupsAborted
-      );
-
-      // register to task completion
-      this.core.$root.$once(
-        `${taskAction}-completed-${eventId}`,
-        this.listBackupsCompleted
-      );
-
-      const res = await to(
-        this.createClusterTaskForApp({
-          action: taskAction,
-          extra: {
-            title: this.$t("action." + taskAction),
-            isNotificationHidden: true,
-            eventId,
-          },
-        })
-      );
-      const err = res[0];
-
-      if (err) {
-        console.error(`error creating task ${taskAction}`, err);
-        this.error.listBackups = this.getErrorMessage(err);
-        this.loading.listBackups = false;
-        return;
+    runSyncCompleted(taskContext, taskResult) {
+      this.loading.runSync = false;
+      const result = (taskResult && taskResult.output) || {};
+      this.syncResult = result;
+      if (result.status && result.status !== "never") {
+        this.config.last_sync = result;
       }
-    },
-    listBackupsAborted(taskResult, taskContext) {
-      console.error(`${taskContext.action} aborted`, taskResult);
-      this.error.listBackups = this.$t("error.generic_error");
-      this.loading.listBackups = false;
-    },
-    listBackupsCompleted(taskContext, taskResult) {
-      let backups = taskResult.output.backups;
-      backups.sort(this.sortByProperty("name"));
-
-      // get repository name
-      for (const backup of backups) {
-        const repo = this.backupRepositories.find(
-          (r) => r.id == backup.repository
-        );
-
-        if (repo) {
-          backup.repoName = repo.name;
-        }
-      }
-      this.backups = backups;
-      this.loading.listBackups = false;
+      this.getConfiguration();
     },
   },
 };
@@ -595,9 +393,20 @@ export default {
 
 <style scoped lang="scss">
 @import "../styles/carbon-utils";
-
+.mg-bottom-sm {
+  margin-bottom: $spacing-03;
+}
+.mg-top-md {
+  margin-top: $spacing-05;
+}
+.full-height {
+  height: 100%;
+}
 .break-word {
   word-wrap: break-word;
   max-width: 30vw;
+}
+.muted {
+  color: $text-02;
 }
 </style>

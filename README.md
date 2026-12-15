@@ -1,172 +1,142 @@
-# ns8-kickstart
+# ns8-cmdb-sync
 
-This is a template module for [NethServer 8](https://github.com/NethServer/ns8-core).
-To start a new module from it:
+Multi-source Configuration Management Database (CMDB) synchronization hub
+for [NethServer 8](https://github.com/NethServer/ns8-core). It discovers
+compatible NS8 modules over the NS8 service registry and action bus,
+collects canonical assets, and pushes them into a central CMDB (GLPI today)
+on a daily schedule or on demand.
 
-1. Click on [Use this template](https://github.com/NethServer/ns8-kickstart/generate).
-   Name your repo with `ns8-` prefix (e.g. `ns8-mymodule`). 
-   Do not end your module name with a number, like ~~`ns8-baaad2`~~!
+The hub uses the **M + N** model: sources export a small canonical contract
+and destinations translate it, so adding a source does not add code to
+destinations and vice versa.
 
-1. Clone the repository, enter the cloned directory and
-   [configure your GIT identity](https://git-scm.com/book/en/v2/Getting-Started-First-Time-Git-Setup#_your_identity)
+## Features
 
-1. Rename some references inside the repo:
-   ```
-   modulename=$(basename $(pwd) | sed 's/^ns8-//') &&
-   git mv imageroot/systemd/user/kickstart.service imageroot/systemd/user/${modulename}.service &&
-   git mv imageroot/systemd/user/kickstart-app.service imageroot/systemd/user/${modulename}-app.service && 
-   git mv tests/kickstart.robot tests/${modulename}.robot &&
-   sed -i "s/kickstart/${modulename}/g" $(find .github/ * -type f) &&
-   git commit -a -m "Repository initialization"
-   ```
+- **Built-in NS8 cluster source**: exports cluster nodes as GLPI
+  `Computer` and installed application modules as `Software`.
+- **Automatic source discovery**: finds modules advertising the
+  [CMDB Source Contract v1.0](CMDB-SOURCE-CONTRACT.md). `ns8-domainmod`
+  exports active domains (and registrars) as `Domain` and SSL certificates
+  (and providers) as `Certificate`, plus renewal alerts.
+- **GLPI destination driver** (`/apirest.php`, GLPI 10/11/12): syncs
+  suppliers and all six canonical asset types, updates changed records only,
+  creates renewal tickets before expiration, never duplicates open tickets.
+- **Pluggable drivers**: add a destination by implementing one
+  `BaseDestination` subclass and registering it; see
+  [docs/adding-drivers.md](docs/adding-drivers.md).
+- **Secrets in 0600 state file**, never in Redis or action output.
+- **Systemd timer** enabled only when scheduled sync is on; manual
+  **Sync now** action; last-run status in the UI.
 
-1. Edit this `README.md` file, by replacing this section with your module
-   description
+## Documentation
 
-1. Adjust `.github/workflows` to your needs. `clean-registry.yml` might
-   need the proper list of image names to work correctly. Unused workflows
-   can be disabled from the GitHub Actions interface.
-
-1. Commit and push your local changes
+- [CMDB-SOURCE-CONTRACT.md](CMDB-SOURCE-CONTRACT.md): contract v1.0, RBAC and
+  service discovery
+- [docs/architecture.md](docs/architecture.md): components, permissions,
+  failure model, backup/restore, limits
+- [docs/glpi.md](docs/glpi.md): GLPI setup, permissions, field mapping,
+  idempotency and tickets
 
 ## Install
 
-Instantiate the module with:
+```
+add-module ghcr.io/geniusdynamics/cmdb-sync:latest 1
+```
 
-    add-module ghcr.io/nethserver/kickstart:latest 1
-
-The output of the command will return the instance name.
-Output example:
-
-    {"module_id": "kickstart1", "image_name": "kickstart", "image_url": "ghcr.io/nethserver/kickstart:latest"}
+The module is a pure NS8 agent module: it runs no application containers and
+opens no TCP port. It requires NS8 core 3.20.1 or newer.
 
 ## Configure
 
-Let's assume that the mattermost instance is named `kickstart1`.
+From the Cluster Admin UI under **Apps > cmdb-sync1 > Settings**, or with
+`api-cli`:
 
-Launch `configure-module`, by setting the following parameters:
-- `host`: a fully qualified domain name for the application
-- `http2https`: enable or disable HTTP to HTTPS redirection (true/false)
-- `lets_encrypt`: enable or disable Let's Encrypt certificate (true/false)
-
-
-Example:
-
-```
-api-cli run configure-module --agent module/kickstart1 --data - <<EOF
+```bash
+api-cli run module/cmdb-sync1/configure-module --data - <<'EOF'
 {
-  "host": "kickstart.domain.com",
-  "http2https": true,
-  "lets_encrypt": false
+  "enabled": true,
+  "sync_cluster": true,
+  "sync_mode": "all",
+  "enabled_sources": [],
+  "destination": {
+    "driver": "glpi",
+    "url": "https://glpi.example.org",
+    "verify_ssl": true,
+    "create_tickets": true,
+    "renewal_days": 30,
+    "glpi": {
+      "app_token": "<GLPI_APP_TOKEN>",
+      "user_token": "<GLPI_USER_TOKEN>"
+    }
+  }
 }
 EOF
 ```
 
-The above command will:
-- start and configure the kickstart instance
-- configure a virtual host for trafik to access the instance
+- `enabled`: enable the daily timer (02:30 + up to 10 min random delay).
+- `sync_cluster`: include nodes and installed modules.
+- `sync_mode`: `all` discovered external sources or `selected` ones listed in
+  `enabled_sources` (`module/<instance>`).
+- `destination.url`: GLPI base URL without `/apirest.php`.
+- Tokens are write-only: leaving `app_token`/`user_token` empty on a later save
+  keeps the saved values. `get-configuration` returns only
+  `app_token_set` / `user_token_set`.
 
-## Get the configuration
-You can retrieve the configuration with
+See [docs/glpi.md](docs/glpi.md) for the GLPI API client, service account,
+profile rights and field mapping.
 
+### DomainMOD integration
+
+With `ns8-domainmod` installed (version with `export-cmdb`), the module
+advertises `module/<id>/srv/api/cmdb-source`, defines the `cmdbreader` role
+for `export-cmdb`, and appears automatically in Settings under CMDB sources.
+Select it (or use `sync_mode: "all"`) and press **Sync now**. Domains and SSL
+certificates with expiration dates become GLPI `Domain` and `Certificate`
+assets; registrars and SSL providers become GLPI `Supplier` records.
+
+The hub's image label grants `domainmod@any:cmdbreader`, so NS8 authorizes
+the action bus call without exposing DomainMOD's database.
+
+### Commands
+
+```bash
+# Run a sync now (also available as the "Sync now" button)
+api-cli run module/cmdb-sync1/run-sync --data '{}'
+
+# Show configuration and discovered sources (no secrets)
+api-cli run module/cmdb-sync1/get-configuration --data '{}'
+
+# Run the worker inside the module environment
+runagent -m cmdb-sync1 cmdb-sync
+
+# Timer and worker logs
+runagent -m cmdb-sync1 systemctl --user status cmdb-sync.timer
+runagent -m cmdb-sync1 journalctl --user -u cmdb-sync.service -n 50 --no-pager
 ```
-api-cli run get-configuration --agent module/kickstart1
-```
 
-## Uninstall
-
-To uninstall the instance:
-
-    remove-module --no-preserve kickstart1
+The state files are `state/config.json` (0600, backed up) and
+`state/last-sync.json` (status only, not backed up). The module environment
+and Redis never contain destination tokens.
 
 ## Update
 
-To Update the instance:
-
-    api-cli run update-module --data '{"module_url":"ghcr.io/nethserver/kickstart:latest","instances":["kickstart1"],"force":true}'
-
-## Smarthost setting discovery
-
-Some configuration settings, like the smarthost setup, are not part of the
-`configure-module` action input: they are discovered by looking at some
-Redis keys.  To ensure the module is always up-to-date with the
-centralized [smarthost
-setup](https://nethserver.github.io/ns8-core/core/smarthost/) every time
-kickstart starts, the command `bin/discover-smarthost` runs and refreshes
-the `state/smarthost.env` file with fresh values from Redis.
-
-Furthermore if smarthost setup is changed when kickstart is already
-running, the event handler `events/smarthost-changed/10reload_services`
-restarts the main module service.
-
-See also the `systemd/user/kickstart.service` file.
-
-This setting discovery is just an example to understand how the module is
-expected to work: it can be rewritten or discarded completely.
-
-## Debug
-
-some CLI are needed to debug
-
-- The module runs under an agent that initiate a lot of environment variables (in /home/kickstart1/.config/state), it could be nice to verify them
-on the root terminal
-
-    `runagent -m kickstart1 env`
-
-- you can become runagent for testing scripts and initiate all environment variables
-  
-    `runagent -m kickstart1`
-
- the path become : 
-```
-    echo $PATH
-    /home/kickstart1/.config/bin:/usr/local/agent/pyenv/bin:/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/usr/
-```
-
-- if you want to debug a container or see environment inside
- `runagent -m kickstart1`
- ```
-podman ps
-CONTAINER ID  IMAGE                                      COMMAND               CREATED        STATUS        PORTS                    NAMES
-d292c6ff28e9  localhost/podman-pause:4.6.1-1702418000                          9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  80b8de25945f-infra
-d8df02bf6f4a  docker.io/library/postgres:15.5-alpine3.19          --character-set-s...  9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  postgresql-app
-9e58e5bd676f  docker.io/library/nginx:stable-alpine3.17  nginx -g daemon o...  9 minutes ago  Up 9 minutes  127.0.0.1:20015->80/tcp  kickstart-app
-```
-
-you can see what environment variable is inside the container
-```
-podman exec  kickstart-app env
-TERM=xterm
-container=podman
-NGINX_VERSION=1.24.0
-PKG_RELEASE=1
-NJS_VERSION=0.7.12
-NGINX_IMAGE=docker.io/nginx:stable-alpine3.17
-CONFIG_DATABASE_URI="postgresql://postgres:Nethesis,1234@127.0.0.1:5432/toto"
-PATH=/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-HOME=/root
-```
-
-you can run a shell inside the container
+Uninstall with `remove-module --no-preserve cmdb-sync1`. To update:
 
 ```
-podman exec -ti   kickstart-app sh
-/ # 
+api-cli run update-module --data '{"module_url":"ghcr.io/geniusdynamics/cmdb-sync:latest","instances":["cmdb-sync1"],"force":true}'
 ```
-## Testing
 
-Test the module using the `test-module.sh` script:
+## Debug and tests
 
+- Enter the module agent environment: `runagent -m cmdb-sync1`
+- Verify configuration permissions:
+  `runagent -m cmdb-sync1 stat -c '%a' state/config.json` (must be `600`).
+- Inspect discovered sources:
+  `runagent -m cmdb-sync1 python3 -c 'import agent; print(agent.list_service_providers(agent.redis_connect(use_replica=True), "cmdb-source", "api"))'`
+- Unit tests: `PYTHONPATH=imageroot/pypkg python3 -m unittest discover -s tests/unit -v`
+- QEMU integration tests: `./test-module.sh <NODE_ADDR> <IMAGE_URL>`
 
-    ./test-module.sh <NODE_ADDR> ghcr.io/nethserver/kickstart:latest
-
-The tests are made using [Robot Framework](https://robotframework.org/)
-
-## UI translation
-
-Translated with [Weblate](https://hosted.weblate.org/projects/ns8/).
-
-To setup the translation process:
-
-- add [GitHub Weblate app](https://docs.weblate.org/en/latest/admin/continuous.html#github-setup) to your repository
-- add your repository to [hosted.weblate.org]((https://hosted.weblate.org) or ask a NethServer developer to add it to ns8 Weblate project
+The QEMU suite installs the module, validates configuration and token
+handling, starts a local mock GLPI API, runs a live sync twice (creation and
+idempotent update), verifies the timer and secret storage, then disables and
+removes the module.

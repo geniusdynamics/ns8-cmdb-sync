@@ -1,35 +1,85 @@
 {
     "$schema": "http://json-schema.org/draft-07/schema#",
-    "title": "Configure kickstart",
-    "$id": "http://nethserver.org/json-schema/task/input/kickstart/configure-module",
-    "description": "Configure kickstart",
-    "examples": [
-        {
-            "host": "kickstart.domain.org",
-            "http2https": true,
-            "lets_encrypt": true
-        }
-    ],
+    "title": "Configure ns8-cmdb-sync",
+    "$id": "http://nethserver.org/json-schema/task/input/cmdb-sync/configure-module",
+    "description": "Configure the CMDB synchronization hub",
     "type": "object",
     "required": [
-        "host"
+        "enabled",
+        "sync_cluster",
+        "sync_mode",
+        "enabled_sources",
+        "destination"
     ],
+    "additionalProperties": false,
     "properties": {
-        "host": {
+        "enabled": {
+            "type": "boolean",
+            "description": "Run the daily synchronization timer"
+        },
+        "sync_cluster": {
+            "type": "boolean",
+            "description": "Include the built-in NS8 cluster source (nodes and installed modules)"
+        },
+        "sync_mode": {
             "type": "string",
-            "description": "Host name for the application, like 'kickstart.domain.org'",
-            "format": "hostname",
-            "pattern": "\\."
+            "enum": ["all", "selected"]
         },
-        "lets_encrypt": {
-            "type": "boolean",
-            "title": "Let's Encrypt certificate",
-            "description": "Request a valid Let's Encrypt certificate."
+        "enabled_sources": {
+            "type": "array",
+            "maxItems": 100,
+            "items": {
+                "type": "string",
+                "pattern": "^module/[A-Za-z0-9_-]+$"
+            }
         },
-        "http2https": {
-            "type": "boolean",
-            "title": "HTTP to HTTPS redirection",
-            "description": "Redirect all the HTTP requests to HTTPS"
+        "destination": {
+            "type": "object",
+            "required": [
+                "driver",
+                "url",
+                "verify_ssl",
+                "create_tickets",
+                "renewal_days",
+                "glpi"
+            ],
+            "additionalProperties": false,
+            "properties": {
+                "driver": {
+                    "type": "string",
+                    "enum": ["glpi"]
+                },
+                "url": {
+                    "type": "string",
+                    "maxLength": 2048
+                },
+                "verify_ssl": {
+                    "type": "boolean"
+                },
+                "create_tickets": {
+                    "type": "boolean"
+                },
+                "renewal_days": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 365
+                },
+                "glpi": {
+                    "type": "object",
+                    "required": ["app_token", "user_token"],
+                    "additionalProperties": false,
+                    "properties": {
+                        "app_token": {
+                            "type": "string",
+                            "maxLength": 512
+                        },
+                        "user_token": {
+                            "type": "string",
+                            "maxLength": 512
+                        }
+                    }
+                }
+            }
         }
     }
 }
